@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import sqlite3
 from datetime import datetime
 from aiogram import Bot, Dispatcher, types, F
@@ -9,31 +10,52 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 from aiogram.exceptions import TelegramBadRequest
 
-# --- КОНФИГУРАЦИЯ ---
-BOT_TOKEN = '8435711233:AAHrJXeYAezp6mMe53eINKhrAh0burREkTM'
-FLYER_TOKEN = 'FL-RSzljn-zleLIf-WHOTgh-JTDFnq'
-ADMINS = [6693423093]  # ID владельца (основного админа)
-ADMINS_FILE = 'admins.txt'  # Файл для хранения списка админов
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN")
+FLYER_TOKEN = os.environ.get("FLYER_TOKEN")
+
+
+if not BOT_TOKEN:
+    print("❌ ОШИБКА: Токен бота не найден в переменных окружения!")
+    print("ℹ️ На Bothost: зайдите в Settings → Environment Variables")
+    print("Добавьте переменную: BOT_TOKEN = ваш_токен")
+    exit(1)
+
+
+if not FLYER_TOKEN:
+    print("⚠️ Flyer токен не найден. Бот будет работать без проверки подписок.")
+    FLYER_API_ACTIVE = False
+else:
+    print("✅ Flyer токен найден")
+    FLYER_API_ACTIVE = True
+
+print(f"✅ Бот инициализирован")
+
+
+ADMINS_FILE = 'admins.txt'
 DB_FILE = 'users.db'
 
-# --- ИНИЦИАЛИЗАЦИЯ ---
+
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Инициализация FlyerApi или заглушки
-try:
-    from flyerapi import Flyer 
-    flyer = Flyer(FLYER_TOKEN)
-    print("FlyerApi успешно инициализирован.")
-    FLYER_API_ACTIVE = True
-except ImportError:
+
+if FLYER_API_ACTIVE and FLYER_TOKEN:
+    try:
+        from flyerapi import Flyer 
+        flyer = Flyer(FLYER_TOKEN)
+        print("✅ FlyerApi успешно инициализирован")
+    except ImportError:
+        print("❌ Модуль flyerapi не установлен")
+        FLYER_API_ACTIVE = False
+else:
     class DummyFlyer:
         async def check(self, user_id):
             await asyncio.sleep(0.1) 
             return {'subscribed': True}
     flyer = DummyFlyer()
-    print("FlyerApi не найден. Используется заглушка.")
+    print("ℹ️ Используется заглушка FlyerApi")
     FLYER_API_ACTIVE = False
 
 # --- ФУНКЦИИ ДЛЯ УПРАВЛЕНИЯ АДМИНАМИ ---
@@ -1496,4 +1518,5 @@ async def main() -> None:
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
+
     asyncio.run(main())
